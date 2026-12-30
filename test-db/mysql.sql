@@ -1,0 +1,11 @@
+USE shop;
+CREATE TABLE users (id BIGINT PRIMARY KEY AUTO_INCREMENT, name VARCHAR(120) NOT NULL);
+CREATE TABLE projects (id BIGINT PRIMARY KEY AUTO_INCREMENT, name VARCHAR(255) NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'active', owner_id BIGINT, INDEX idx_status (status), CONSTRAINT fk_owner FOREIGN KEY (owner_id) REFERENCES users(id));
+INSERT INTO users (name) VALUES ('Asha'), ('Mira');
+INSERT INTO projects (name, status, owner_id) VALUES ('Checkout web', 'active', 1), ('Mobile app', 'paused', 2), ('Public API', 'active', 2);
+CREATE TABLE big (id INT PRIMARY KEY);
+SET SESSION cte_max_recursion_depth = 5000;
+INSERT INTO big WITH RECURSIVE n AS (SELECT 1 AS i UNION ALL SELECT i + 1 FROM n WHERE i < 2000) SELECT i FROM n;
+CREATE DATABASE secrets; CREATE TABLE secrets.salaries (amount INT); INSERT INTO secrets.salaries VALUES (42);
+CREATE USER reader@'%' IDENTIFIED BY 'Reader-test-1'; GRANT SELECT ON shop.* TO reader@'%'; GRANT SELECT ON secrets.* TO reader@'%';
+CREATE USER writer@'%' IDENTIFIED BY 'Writer-test-1'; GRANT SELECT, INSERT, UPDATE, DELETE ON shop.* TO writer@'%';

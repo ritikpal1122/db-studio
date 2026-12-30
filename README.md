@@ -1,0 +1,109 @@
+# DB Studio
+
+A fast Mac app for MySQL, Postgres and SQL Server that shows you what a change will do before it happens. Claude can help write queries, if you let it.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/table-dark.png">
+  <img alt="An orders table with customer names, coloured statuses and small charts above the columns" src="docs/images/table-light.png">
+</picture>
+
+## What it does
+
+- **See rows at once.** Click a table and its rows appear. Linked IDs show the name behind them, and a click opens that row.
+- **Filter without SQL.** Pick a column, a condition and a value, or type something like `delivered with total over 400`.
+- **Check a change before it runs.** An `UPDATE` or `DELETE` first shows the rows it touches, with old and new values. Afterwards you can undo it.
+- **Follow an ID.** Paste an ID to see every table that uses it, then go on from there.
+- **Keep prod safe.** A connection marked Prod is red and locked. Nothing can be changed there.
+- **Keep several databases open**, directly or through SSH.
+- **Ask Claude**, using the Claude Code sign-in on your Mac. It is off until you turn it on for a connection.
+
+| Check a change | Follow an ID |
+|---|---|
+| ![Four products with old and new prices, before the update runs](docs/images/preview-light.png) | ![One order ID found in four tables](docs/images/find-id-light.png) |
+
+## Install
+
+You need a Mac and [Node.js](https://nodejs.org) 22.13 or later. There is no ready-made download yet, so you build it:
+
+```bash
+npm install
+npm run app:package
+```
+
+That makes `DB Studio.app` in `packages/app/out`. Drag it to Applications. To run it without making an app, use `npm run app`.
+
+### Try it with sample data
+
+With Docker running, `npm run demo` starts a small made-up shop on your Mac. In the app, add a connection:
+
+| Field | Value |
+|---|---|
+| Database | MySQL |
+| Host and port | `127.0.0.1`, `43307` |
+| Database name | `shop` |
+| User and password | `demo`, `demo` |
+
+The app points out that this login can also change data. Choose **Use this login**. `npm run demo:down` removes the shop again.
+
+## Shortcuts
+
+| Keys | |
+|---|---|
+| ⌘K | Go to a table |
+| ⇧⌘F | Find an ID in every table |
+| ⌘O | Open another database on the same server |
+| ⌘T, ⌘W | New query, close tab |
+| ⌘Return | Run the statement at the cursor, or the selection |
+| ⌘E | Show or hide the SQL of an open table |
+| ⌘S | Review your changes |
+| ⌘R | Run again |
+| ⇧⌘L | Switch between light and dark |
+
+## What protects your data
+
+1. **The login.** Use one that can only read. Prod requires it. On dev and stage you can also use one that can write.
+2. **A read-only transaction** for everything Claude runs, and for looking at tables. On SQL Server it is one that is always rolled back.
+3. **A check on every query from Claude** that accepts one `SELECT` and refuses anything it isn't sure about.
+
+Passwords stay in the macOS Keychain. The app has no account, no tracking and no server of its own.
+
+To make a read-only login on MySQL:
+
+```sql
+CREATE USER 'reader'@'%' IDENTIFIED BY '...';
+GRANT SELECT ON shop.* TO 'reader'@'%';
+```
+
+## Claude
+
+You choose what Claude sees, for each connection:
+
+| Level | Claude can |
+|---|---|
+| Off | Not see the connection at all. This is the default. |
+| Structure only | See table and column names, and write queries for you to run |
+| Structure and rows | Also run read-only queries from Claude Code, at most 500 rows and 30 seconds each. The rows are sent to Claude. |
+
+Inside the app Claude never runs a query and never gets rows. To use your connections from Claude Code:
+
+```bash
+npm install && npm run build
+claude mcp add --scope user db-studio -- "$PWD/packages/mcp/dist/main.js"
+```
+
+These limits cover DB Studio's own tools. Claude Code can also use a terminal, which they don't cover.
+
+There is a command line too: `npx db-studio add`, `npx db-studio access shop-dev structure`, `npx db-studio history`.
+
+## Not there yet
+
+- Windows and Linux
+- A signed app to download
+- Windows or Azure AD sign-in for SQL Server
+- SQL Server 2022 is untested. The tests use Azure SQL Edge, because the 2022 image doesn't start on Apple silicon.
+
+## Help out
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, see [SECURITY.md](SECURITY.md).
+
+[MIT licence](LICENSE)

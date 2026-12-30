@@ -1,0 +1,24 @@
+# Throwaway databases for tests. Bound to this Mac only; the passwords are test values.
+name: db-studio-test
+services:
+  mysql:
+    image: mysql:8.0
+    environment: { MYSQL_ROOT_PASSWORD: Root-test-1, MYSQL_DATABASE: shop }
+    ports: ["127.0.0.1:43306:3306"]
+    volumes: ["./mysql.sql:/docker-entrypoint-initdb.d/init.sql:ro"]
+    healthcheck: { test: ["CMD", "mysql", "-h127.0.0.1", "-ureader", "-pReader-test-1", "-e", "SELECT 1 FROM shop.projects LIMIT 1"], interval: 3s, retries: 60 }
+  postgres:
+    image: postgres:16
+    environment: { POSTGRES_PASSWORD: Root-test-1, POSTGRES_DB: shop }
+    ports: ["127.0.0.1:45432:5432"]
+    volumes: ["./postgres.sql:/docker-entrypoint-initdb.d/init.sql:ro"]
+    healthcheck: { test: ["CMD", "psql", "-h127.0.0.1", "-Upostgres", "-dshop", "-c", "SELECT 1 FROM projects LIMIT 1"], interval: 3s, retries: 60 }
+  # SQL Server has no ARM image, and 2022 does not start under Docker's emulation on Apple silicon.
+  # On Intel: MSSQL_IMAGE=mcr.microsoft.com/mssql/server:2022-latest npm run db:up
+  mssql:
+    image: ${MSSQL_IMAGE:-mcr.microsoft.com/azure-sql-edge:latest}
+    environment: { ACCEPT_EULA: "Y", MSSQL_SA_PASSWORD: Root-test-1 }
+    ports: ["127.0.0.1:41433:1433"]
+  ssh:
+    build: ./ssh
+    ports: ["127.0.0.1:42222:22"]

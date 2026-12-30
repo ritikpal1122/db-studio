@@ -1,0 +1,9 @@
+# A small made-up shop to try DB Studio with. Bound to this Mac only.
+name: db-studio-demo
+services:
+  mysql:
+    image: mysql:8.0
+    environment: { MYSQL_ROOT_PASSWORD: demo-root }
+    ports: ["127.0.0.1:43307:3306"]
+    volumes: ["./shop.sql:/docker-entrypoint-initdb.d/init.sql:ro"]
+    healthcheck: { test: ["CMD", "mysql", "-h127.0.0.1", "-udemo", "-pdemo", "-e", "SELECT 1 FROM shop.reviews LIMIT 1"], interval: 2s, retries: 60 }

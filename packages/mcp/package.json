@@ -1,0 +1,17 @@
+{
+  "name": "@db-studio/mcp",
+  "license": "MIT",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "db-studio-mcp": "dist/main.js"
+  },
+  "dependencies": {
+    "@db-studio/engine": "*",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
+  }
+}

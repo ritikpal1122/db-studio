@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.DS_Store
+out/
+test-results/
+.env*
+# Working notes, not part of the project
+docs/superpowers/
+docs/design/

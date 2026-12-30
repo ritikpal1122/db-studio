@@ -1,0 +1,16 @@
+{
+  "name": "@db-studio/engine",
+  "license": "MIT",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "dependencies": {
+    "mssql": "^12.8.9",
+    "mysql2": "^3.27.0",
+    "pg": "^8.23.1",
+    "pg-cursor": "^2.22.1",
+    "ssh2": "^2.0.0"
+  }
+}
