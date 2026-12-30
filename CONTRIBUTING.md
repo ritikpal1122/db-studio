@@ -34,6 +34,15 @@ npm run db:down
 
 Changed how something looks? Run `npm run demo`, then `npm run screenshots`, and include the new pictures.
 
+## Branches and releases
+
+- `main` is where work goes. Open pull requests against it.
+- `prod` is what people download. Every push to it is a release.
+
+To release: raise `version` in `packages/app/package.json` on `main`, then open a pull request from `main` to `prod` and merge it with a merge commit. GitHub runs the tests, builds the app for both kinds of Mac and adds it to the Releases page. A version that is already out is refused.
+
+To try the build without releasing, run the **Release** workflow by hand on `main`.
+
 ## Please keep
 
 - Safety rules in the engine, so the app and Claude Code can't get around them. Each one needs a test that tries to break it.
