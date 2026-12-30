@@ -36,9 +36,26 @@ jobs:
       - run: npm run app:release
       - uses: actions/upload-artifact@v5
         with: { name: app, path: packages/app/out/*.zip, if-no-files-found: error }
+  opens:
+    needs: build
+    strategy:
+      matrix:
+        include:
+          - { mac: macos-latest, kind: apple-silicon }
+          - { mac: macos-15-intel, kind: intel }
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v5
+        with: { name: app, path: app }
+      - run: ditto -x -k app/*-${{ matrix.kind }}.zip app && node packages/app/smoke.mjs "app/DB Studio.app"
   publish:
     if: github.ref == 'refs/heads/prod'
-    needs: [version, tests, build]
+    needs: [version, tests, opens]
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:

@@ -100,7 +100,6 @@ There is a command line too: `npx db-studio add`, `npx db-studio access shop-dev
 - Windows and Linux
 - A signed app to download
 - Windows or Azure AD sign-in for SQL Server
-- SQL Server 2022 is untested. The tests use Azure SQL Edge, because the 2022 image doesn't start on Apple silicon.
 
 ## Help out
 

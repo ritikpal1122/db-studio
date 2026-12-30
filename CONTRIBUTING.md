@@ -39,7 +39,7 @@ Changed how something looks? Run `npm run demo`, then `npm run screenshots`, and
 - `main` is where work goes. Open pull requests against it.
 - `prod` is what people download. Every push to it is a release.
 
-To release: raise `version` in `packages/app/package.json` on `main`, then open a pull request from `main` to `prod` and merge it with a merge commit. GitHub runs the tests, builds the app for both kinds of Mac and adds it to the Releases page. A version that is already out is refused.
+To release: raise `version` in `packages/app/package.json` on `main`, then open a pull request from `main` to `prod` and merge it with a merge commit. GitHub runs the tests, builds the app, opens it on both kinds of Mac and adds it to the Releases page. A version that is already out is refused.
 
 To try the build without releasing, run the **Release** workflow by hand on `main`.
 
