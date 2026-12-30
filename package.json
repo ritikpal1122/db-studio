@@ -1,6 +1,5 @@
 {
   "name": "db-studio",
-  "version": "0.1.0",
   "description": "A fast Mac app for MySQL, Postgres and SQL Server that shows what a change will do before it happens",
   "license": "MIT",
   "private": true,
@@ -22,7 +21,8 @@
     "db:down": "docker compose -f test-db/compose.yaml down",
     "demo": "docker compose -f demo/compose.yaml up -d --wait",
     "demo:down": "docker compose -f demo/compose.yaml down -v",
-    "screenshots": "npm run build && node packages/app/screenshots.mjs"
+    "screenshots": "npm run build && node packages/app/screenshots.mjs",
+    "app:release": "npm run build && npm run package -w @db-studio/app -- --release"
   },
   "devDependencies": {
     "@types/mssql": "^12.3.2",
