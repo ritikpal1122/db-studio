@@ -34,7 +34,7 @@ function licences() {
 const dir = mkdtempSync(join(tmpdir(), 'db-studio-app-'));
 cpSync(`${here}dist`, join(dir, 'dist'), { recursive: true });
 writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, productName, version, main: 'dist/main.cjs' }));
-const outs = await packager({ dir, out: `${here}out`, name: productName, electronVersion, overwrite: true, prune: false, asar: true, appBundleId: 'local.db-studio', quiet: true, ...(release ? { platform: 'darwin', arch: ['arm64', 'x64'] } : {}) });
+const outs = await packager({ dir, out: `${here}out`, name: productName, electronVersion, overwrite: true, prune: false, asar: true, appBundleId: 'local.db-studio', icon: `${here}icon.icns`, quiet: true, ...(release ? { platform: 'darwin', arch: ['arm64', 'x64'] } : {}) });
 rmSync(dir, { recursive: true, force: true });
 const text = licences();
 for (const out of outs) {
