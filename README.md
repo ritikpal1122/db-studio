@@ -13,6 +13,7 @@ A fast Mac app for MySQL, Postgres and SQL Server that shows you what a change w
 - **Filter without SQL.** Pick a column, a condition and a value, or type something like `delivered with total over 400`.
 - **Check a change before it runs.** An `UPDATE` or `DELETE` first shows the rows it touches, with old and new values. Afterwards you can undo it.
 - **Follow an ID.** Paste an ID to see every table that uses it, then go on from there.
+- **See how tables are linked.** The map shows one table and its links, or the whole database. It also finds likely links that the database doesn't declare.
 - **Keep prod safe.** A connection marked Prod is red and locked. Nothing can be changed there.
 - **Keep several databases open**, directly or through SSH.
 - **Ask Claude**, using the Claude Code sign-in on your Mac. It is off until you turn it on for a connection.
@@ -20,6 +21,10 @@ A fast Mac app for MySQL, Postgres and SQL Server that shows you what a change w
 | Check a change | Follow an ID |
 |---|---|
 | ![Four products with old and new prices, before the update runs](docs/images/preview-light.png) | ![One order ID found in four tables](docs/images/find-id-light.png) |
+
+**How the tables are linked**
+
+![Seven tables of a shop, joined by lines that show their links](docs/images/map-light.png)
 
 ## Install
 

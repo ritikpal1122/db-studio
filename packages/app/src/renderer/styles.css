@@ -125,3 +125,16 @@ select{font:inherit;color:inherit;appearance:none;min-height:30px;max-width:220p
 .conn .line{display:flex;align-items:center;gap:10px;margin-bottom:6px}.conn strong{flex:1;font-size:15px;font-weight:600}.conn .pill{flex:none}
 .conn strong,.conn .what,.conn small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.conn small{font-size:12px;color:var(--mut)}
 .conn .under{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 4px 16px;border-top:1px solid var(--line)}
+.dialog.map{max-width:1240px;height:100%;overflow:hidden;gap:10px;padding:14px}.mapbar{display:flex;align-items:center;gap:14px;flex:none}.mapfind{position:relative;width:260px}.found{position:absolute;top:34px;left:0;right:0;z-index:4;padding:4px;border:1px solid var(--edge);border-radius:9px;background:var(--card);box-shadow:0 10px 34px #0007}
+.canvas{position:relative;flex:1;min-height:0;border-radius:10px;background:var(--bg);border:1px solid var(--line)}.canvas.one{overflow:auto;padding:0 24px 24px}.canvas.one .stage{position:relative;margin:auto}.canvas.whole{overflow:hidden;touch-action:none;cursor:grab}.canvas.whole:active{cursor:grabbing}.canvas.whole .stage{position:absolute;left:0;top:0;transform-origin:0 0}
+.heads{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;width:940px;margin:auto;padding:12px 0;color:var(--mut);font-size:12px;background:var(--bg)}
+.canvas svg{position:absolute;inset:0;overflow:visible}.canvas path{fill:none;stroke:var(--mut);stroke-width:1.4;opacity:.75}.canvas .likely path,.canvas path.likely{stroke-dasharray:5 4;opacity:.55}.canvas path.touch{stroke:transparent;stroke-width:12;stroke-dasharray:none;opacity:1}
+.node{position:absolute;display:flex;flex-direction:column;justify-content:center;height:44px;padding:0 12px;border:1px solid var(--edge);border-radius:8px;background:var(--card);text-align:left}.node.likely{border-style:dashed}button.node:hover,.node.lit{border-color:var(--b);background:var(--raise)}
+.node span,.node small,.node strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.node span{font-weight:500}.node small{font-size:12px;color:var(--mut)}.node.small{align-items:center}
+.node.here{height:auto;min-height:84px;align-items:center;gap:6px;padding:10px 12px;border-color:var(--b);background:var(--sel)}.node.here strong{font-size:15px;font-weight:600}
+.dim-rest .node:not(.lit){opacity:.35}.dim-rest path:not(.touch){opacity:.12}.dim-rest .lit path:not(.touch){opacity:1;stroke:var(--b);stroke-width:2}
+.zoom{position:absolute;right:12px;bottom:12px;cursor:default}
+.node.at{border-color:var(--b);background:var(--sel)}
+/* Many dashed lines from one point run together into a thick bar. The boxes are dashed instead. */
+.canvas.one path.likely{stroke-dasharray:none;stroke-width:1;opacity:.3}
+.mapbar:focus{outline:0}

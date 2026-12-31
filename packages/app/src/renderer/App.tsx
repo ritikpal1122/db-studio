@@ -7,12 +7,13 @@ import { api, ApiError, message } from './api.js';
 import { ConnectionDialog } from './ConnectionDialog.js';
 import { Dialog } from './Dialog.js';
 import { OpenDatabase } from './OpenDatabase.js';
+import { TableMap } from './TableMap.js';
 import { TraceId, type Trail } from './TraceId.js';
 import { Editor, type Pick } from './Editor.js';
 import { Home } from './Home.js';
 import { ColumnPicker, Filters, newRule } from './Filters.js';
 import { Grid } from './Grid.js';
-import { ago, changeSql, countEdits, defaultSchema, ENV_COLOR, groupTables, isBinary, literal, NO_EDITS, pillColumns, plural, quote, search, simpleFilter, tableSql, toChanges, TYPE_NAME, typed, type Edits, type Order, type Schema, type Tab, type TableName } from './lib.js';
+import { ago, changeSql, countEdits, defaultSchema, ENV_COLOR, groupTables, isBinary, literal, NO_EDITS, pillColumns, plural, quote, search, simpleFilter, stored, tableSql, toChanges, TYPE_NAME, typed, type Edits, type Order, type Schema, type Tab, type TableName } from './lib.js';
 
 const PAGE = 500;
 /** Rows seen earlier, kept in memory only, so opening a table again shows something at once. */
@@ -28,13 +29,13 @@ function see(c: SavedConnection, sql: string, s: Seen): void {
 }
 const before = (c: SavedConnection, sql: string): Partial<Tab> => { const s = seen.get(seenKey(c, sql)); return s ? { result: s.result, source: s.source, labels: s.labels, at: s.at, lastSql: sql, old: true, selected: null } : { old: false }; };
 const EMPTY: Schema = { tables: [], columns: [], error: '', unknownHost: false, loading: false };
-const stored = <T,>(key: string, fallback: T): T => { try { return JSON.parse(localStorage.getItem(key) ?? '') as T; } catch { return fallback; } };
 let nextTab = 1;
 
 type Modal =
   | { kind: 'connection'; name?: string }
   | { kind: 'palette' }
   | { kind: 'trace'; value: string }
+  | { kind: 'map' }
   | { kind: 'databases'; name: string }
   | { kind: 'review' }
   | { kind: 'closing'; tab: string }
@@ -60,6 +61,8 @@ export function App() {
   const live = useRef({ tabs, connections, schemas });
   live.current = { tabs, connections, schemas };
   const trail = useRef<Trail | null>(null);
+  /** The table each map was left on. */
+  const mapped = useRef<Record<string, TableName>>({});
   const runs = useRef<Record<string, number>>({});
 
   const conn = connections?.find((c) => c.name === current) ?? null;
@@ -321,7 +324,7 @@ export function App() {
   const clearFilter = () => { if (tab) { patch(tab.id, { ask: '' }); filter(tab, ''); } };
   const actions: Record<string, () => void> = {
     home: () => setCurrent(null),
-    new: () => newQuery(), palette: () => setModal({ kind: 'palette' }), trace: () => { if (conn) setModal({ kind: 'trace', value: '' }); }, database: () => { if (conn) setModal({ kind: 'databases', name: conn.name }); }, connect: () => setModal({ kind: 'connection' }),
+    new: () => newQuery(), palette: () => setModal({ kind: 'palette' }), trace: () => { if (conn) setModal({ kind: 'trace', value: '' }); }, database: () => { if (conn) setModal({ kind: 'databases', name: conn.name }); }, connect: () => setModal({ kind: 'connection' }), map: () => { if (conn) setModal({ kind: 'map' }); },
     review: () => { if (tab && countEdits(tab.edits)) setModal({ kind: 'review' }); }, close: () => { if (tab) close(tab.id); },
     sql: () => { if (tab && plain && tab.view === 'data') patch(tab.id, { showSql: !tab.showSql }); },
     reload: () => { if (tab?.lastSql && isRead(tab.lastSql, conn!.type)) start(tab, [tab.lastSql], tab.maxRows); }, theme: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')),
@@ -369,6 +372,7 @@ export function App() {
         </div>}
         {conn && <button className="sec" onClick={() => setModal({ kind: 'databases', name: conn.name })} title="Open another database on this server (⌘O)">{conn.database} ▾</button>}
         {conn && <button className="sec" onClick={actions['trace']} title="Find an ID in every table (⌘⇧F)">Find an ID</button>}
+        {conn && <button className="sec" onClick={actions['map']} title="See how the tables are linked (⌘⇧M)">Map</button>}
         {conn && <button className="sec" onClick={() => setModal({ kind: 'connection', name: conn.name })} title="Settings of this connection">Settings</button>}
         <span className="grow1 drag" />
         {conn && <span className="state" style={conn.environment === 'prod' ? { color: 'var(--r)' } : {}}>{TYPE_NAME[conn.type]}. {conn.environment === 'prod' ? 'Prod is locked. Nothing can be changed here.' : conn.canWrite ? 'Edits need a review' : 'Read-only'}</span>}
@@ -398,7 +402,7 @@ export function App() {
 
             {!tab ? (
               <div className="card blank"><h2>Pick a table on the left to see its rows</h2>
-                <div className="starts">{([['Go to a table', '⌘ K', 'palette'], ['New query', '⌘ T', 'new'], ['Find an ID in every table', '⇧ ⌘ F', 'trace'], ['Open another database', '⌘ O', 'database']] as const).map(([label, key, action]) => <button key={action} onClick={() => actions[action]?.()}><span>{label}</span><kbd aria-hidden>{key}</kbd></button>)}</div></div>
+                <div className="starts">{([['Go to a table', '⌘ K', 'palette'], ['New query', '⌘ T', 'new'], ['Find an ID in every table', '⇧ ⌘ F', 'trace'], ['See how tables are linked', '⇧ ⌘ M', 'map'], ['Open another database', '⌘ O', 'database']] as const).map(([label, key, action]) => <button key={action} onClick={() => actions[action]?.()}><span>{label}</span><kbd aria-hidden>{key}</kbd></button>)}</div></div>
             ) : tab.view === 'structure' && tab.table ? (
               <Structure key={tab.id} conn={conn.name} table={tab.table} onOpen={(t) => openTable(conn, t)} />
             ) : (
@@ -472,6 +476,7 @@ export function App() {
         onRemoved={(name) => { setModal(null); setTabs((all) => all.filter((t) => t.conn !== name)); setSchemas(({ [name]: _, ...rest }) => rest); setSaved(null); void loadConnections(); }} />}
       {modal?.kind === 'palette' && <Palette onTrace={conn ? (value) => setModal({ kind: 'trace', value }) : undefined} connections={connections} schemas={schemas} current={current} onClose={() => setModal(null)} onOpen={(c, t) => { setModal(null); if (t) openTable(c, t); else setCurrent(c.name); }} />}
       {modal?.kind === 'trace' && conn && <TraceId conn={conn.name} start={modal.value} last={trail.current} onLast={(t) => { trail.current = t; }} onClose={() => setModal(null)} onOpen={(h, v) => { setModal(null); openTable(conn, { schema: h.schema, name: h.table }, `${quote(conn.type, h.column)} = ${typed(conn.type, h.type, v)}`); }} />}
+      {modal?.kind === 'map' && conn && <TableMap conn={conn.name} schema={schema} start={tab?.table ?? tab?.source ?? mapped.current[conn.name] ?? null} onSeen={(t) => { mapped.current[conn.name] = t; }} onClose={() => setModal(null)} onOpen={(t) => { setModal(null); openTable(conn, t); }} />}
       {modal?.kind === 'databases' && <OpenDatabase load={() => api.databases(modal.name)} current={connections.find((c) => c.name === modal.name)?.database} onClose={() => setModal(null)} onOpen={(d) => { const from = modal.name; setModal(null); void api.addDatabase(from, d).then(async (name) => { await loadConnections(); setCurrent(name); }).catch((e) => say(message(e))); }} />}
       {modal?.kind === 'review' && tab?.source && conn && n > 0 && <Review conn={conn} table={tab.source} changes={toChanges(tab, keys)} onClose={() => setModal(null)} onSave={() => void save()} />}
       {modal?.kind === 'closing' && modalTab && <Confirm title={`Close ${modalTab.title}?`} text={modalTab.inTransaction ? 'Its open transaction will be rolled back.' : `${plural(countEdits(modalTab.edits), 'change')} will be lost.`} yes="Close anyway" no="Keep open" onNo={() => setModal(null)} onYes={() => close(modal.tab, true)} />}

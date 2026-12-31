@@ -49,6 +49,8 @@ export interface Tab {
 
 export interface Schema { tables: TableInfo[]; columns: SchemaColumn[]; error: string; unknownHost: boolean; loading: boolean }
 
+/** A setting this window keeps for itself. */
+export const stored = <T>(key: string, fallback: T): T => { try { return JSON.parse(localStorage.getItem(key) ?? '') as T; } catch { return fallback; } };
 export const TYPE_NAME = { mysql: 'MySQL', postgres: 'Postgres', mssql: 'SQL Server' } as const;
 export const ENV_COLOR = { dev: 'var(--g)', stage: 'var(--y)', prod: 'var(--r)' } as const;
 export const tint = (c: string, n = 16) => `color-mix(in srgb, ${c} ${n}%, transparent)`;

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import type { SchemaColumn } from '@db-studio/engine';
 import { Claude, describe as schemaText, errorWithoutValues } from '../src/main/claude.js';
 import { connectProblem, csv, json } from '../src/shared/text.js';
+import { arrange, busiest, findLinks, HIGH, nameOf } from '../src/renderer/map.js';
 import { groupTables, literal, opsFor, pillColumns, quote, ruleSql, search, simpleFilter } from '../src/renderer/lib.js';
 
 const col = (name: string, type: string, table = 'projects'): SchemaColumn => ({ schema: 'shop', table, name, type, primaryKey: name === 'id', toSchema: null, toTable: null, toColumn: null });
@@ -78,4 +79,33 @@ it('says what to do when a server cannot be reached', () => {
   expect(connectProblem('connect ECONNREFUSED 127.0.0.1:1')).toMatch(/^Nothing is listening/);
   expect(connectProblem("Can't connect to the SSH server. getaddrinfo ENOTFOUND db.test")).toMatch(/^Can't connect to the SSH server\. The host name wasn't found/);
   expect(connectProblem("Unknown column 'connect' in 'field list'")).toBe("Unknown column 'connect' in 'field list'");
+});
+
+const table = (name: string) => ({ schema: 'shop', name, kind: 'table' as const, estimatedRows: null });
+const points = (from: string, name: string, to: string): SchemaColumn => ({ ...col(name, 'bigint', from), toSchema: 'shop', toTable: to, toColumn: 'id' });
+
+it('finds declared and likely links between tables', () => {
+  const names = ['orders', 'customers', 'categories', 'notes', 'boxes'];
+  const links = findLinks([...names.map(table), { ...table('report'), kind: 'view' }], [
+    ...names.map((n) => col('id', 'bigint', n)), points('orders', 'customer_id', 'customers'),
+    col('order_id', 'bigint(20) unsigned', 'notes'), col('category_id', 'bigint', 'notes'), col('boxId', 'bigint', 'notes'),
+    // No such table, another type, the table itself, and a view.
+    col('owner_id', 'bigint', 'notes'), col('customer_id', 'varchar(36)', 'notes'), col('order_id', 'bigint', 'orders'), col('order_id', 'bigint', 'report'),
+  ]);
+  expect(links.map((l) => [nameOf(l.from), l.columns[0]!.from, nameOf(l.to), l.likely])).toEqual([
+    ['orders', 'customer_id', 'customers', false], ['notes', 'order_id', 'orders', true], ['notes', 'category_id', 'categories', true], ['notes', 'boxId', 'boxes', true],
+  ]);
+  expect(nameOf(busiest(links)!)).toBe('notes');
+});
+
+it('arranges a big database without two boxes on top of each other', () => {
+  const names = Array.from({ length: 160 }, (_, i) => `some_table_${i}`);
+  const links = findLinks(names.map(table), names.slice(1).flatMap((n, i) => (i % 9 === 8 ? [] : [points(n, 'a_id', names[Math.floor(i / 7)]!), points(n, 'b_id', names[(i * 13) % 40]!)])));
+  const start = performance.now();
+  const { spots, width, height } = arrange(links);
+  expect(performance.now() - start).toBeLessThan(1500);
+  expect(new Set(spots.map((s) => s.id))).toEqual(new Set(links.filter((l) => l.from !== l.to).flatMap((l) => [l.from, l.to])));
+  const clash = spots.flatMap((a, i) => spots.slice(i + 1).filter((b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < HIGH));
+  expect(clash).toEqual([]);
+  expect(spots.every((s) => s.x >= 0 && s.y >= 0 && s.x <= width && s.y <= height)).toBe(true);
 });
