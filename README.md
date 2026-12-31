@@ -2,18 +2,17 @@
 
 A fast Mac app for MySQL, Postgres and SQL Server that shows you what a change will do before it happens. Claude can help write queries, if you let it.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/table-dark.png">
-  <img alt="An orders table with customer names, coloured statuses and small charts above the columns" src="docs/images/table-light.png">
-</picture>
+![An UPDATE typed in DB Studio, the old and new prices shown before it runs, the change undone, then the map of linked tables](docs/images/demo.gif)
 
 ## What it does
 
 - **See rows at once.** Click a table and its rows appear. Linked IDs show the name behind them, and a click opens that row.
+- **Read a whole row.** A panel you can resize shows every field, lets you search them, and lays out JSON.
+- **Write SQL in a fresh tab.** Your recent and saved queries are right below the editor.
 - **Filter without SQL.** Pick a column, a condition and a value, or type something like `delivered with total over 400`.
 - **Check a change before it runs.** An `UPDATE` or `DELETE` first shows the rows it touches, with old and new values. Afterwards you can undo it.
 - **Follow an ID.** Paste an ID to see every table that uses it, then go on from there.
-- **See how tables are linked.** The map shows one table and its links, or the whole database. It also finds likely links that the database doesn't declare.
+- **See how tables are linked.** The map shows the whole database, or one table and its links. It also finds likely links that the database doesn't declare.
 - **Keep prod safe.** A connection marked Prod is red and locked. Nothing can be changed there.
 - **Keep several databases open**, directly or through SSH.
 - **Ask Claude**, using the Claude Code sign-in on your Mac. It is off until you turn it on for a connection.

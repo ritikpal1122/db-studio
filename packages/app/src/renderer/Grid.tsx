@@ -25,6 +25,22 @@ export interface GridProps {
 const FACE = ['var(--b)', 'var(--g)', 'var(--y)', 'var(--r)'];
 const PEOPLE = /user|owner|member|account|person|people|customer|employee|author|assignee/i;
 
+/** The sign before a column's name: what kind of value it holds. */
+const SIGN = {
+  key: 'M4.5 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5M7 7h5.5M10.5 7v2',
+  link: 'M6 8.5 8.5 6M5 6 3.5 7.5a2.1 2.1 0 0 0 3 3L8 9M6.5 5.5 8 4a2.1 2.1 0 0 1 3 3L9.5 8.5',
+  num: 'M5.5 3 4.5 11M9.5 3l-1 8M3 5.5h8.5M2.5 8.5H11',
+  date: 'M2.5 4h9v7.5h-9zM2.5 6.5h9M5 2.5V4M9 2.5V4',
+  json: 'M5.5 3C3.5 3 5 6.5 3 7c2 .5 .5 4 2.5 4M8.5 3c2 0 .5 3.5 2.5 4-2 .5-.5 4-2.5 4',
+  text: 'M3 4h8M3 7h8M3 10h5',
+};
+function signOf(type: string, c: SchemaColumn | undefined): keyof typeof SIGN | null {
+  if (c?.primaryKey) return 'key';
+  if (c?.toTable) return 'link';
+  if (!type) return null;
+  return /json/i.test(type) ? 'json' : isDate(type) ? 'date' : isNumeric(type) ? 'num' : 'text';
+}
+
 interface Summary { note?: string; bars?: number[]; parts?: { v: string; n: number }[] }
 function summary(result: Ran, i: number, type: string, pill: string[] | undefined): Summary {
   const values = result.rows.map((r) => r[i]).filter((v) => v !== null);
@@ -66,16 +82,28 @@ export function Grid(p: GridProps) {
   const heads = useMemo(() => result.columns.map((name, i) => {
     const column = columns.get(name);
     const type = column?.type ?? (typeof result.rows.find((r) => r[i] !== null)?.[i] === 'number' ? 'int' : '');
-    return { name, type, column, pill: p.pills[name], sum: result.rows.length > 1 && !column?.primaryKey ? summary(result, i, column?.toTable ? '' : type, p.pills[name]) : ({} as Summary) };
+    const sign = signOf(type, column);
+    return { name, type, column, sign, right: sign === 'num', pill: p.pills[name], sum: result.rows.length > 1 && !column?.primaryKey ? summary(result, i, column?.toTable ? '' : type, p.pills[name]) : ({} as Summary) };
   }), [result, columns, p.pills]);
   const auto = useMemo(() => result.columns.map((name, i) => {
-    let n = name.length + 3;
+    let n = name.length + 5;
     for (const r of result.rows.slice(0, 60)) n = Math.max(n, text(r[i]).length + (p.labels[name] ? (p.labels[name][text(r[i])]?.length ?? 0) + 6 : 0) + (p.pills[name] ? 3 : 0));
-    return Math.round(Math.min(340, Math.max(heads[i]!.sum.bars ? 112 : 84, n * 7.4 + 30)));
+    return Math.round(Math.min(340, Math.max(heads[i]!.sum.bars ? 112 : 84, n * 7.9 + 32)));
   }), [result, heads, p.labels]);
+  // One row has nothing to sum up, so the space for it goes.
+  const top = heads.some((h) => h.sum.note || h.sum.bars || h.sum.parts) ? 52 : 34;
   const width = (i: number) => widths[i] ?? auto[i]!;
-  const total = result.columns.reduce((a, _, i) => a + width(i), 0);
-  const virtual = useVirtualizer({ count: rows.length, getScrollElement: () => box.current, estimateSize: () => 32, overscan: 12, scrollPaddingStart: 52 });
+  /** The row numbers stay in view while the columns scroll by. */
+  const side = 22 + String(rows.length).length * 8;
+  const total = result.columns.reduce((a, _, i) => a + width(i), side);
+  const fit = (i: number) => setWidths((all) => ({ ...all, [i]: Math.round(Math.min(900, Math.max(84, ...[result.columns[i]!.length + 5, ...result.rows.slice(0, 500).map((r) => text(r[i]).length + (p.labels[result.columns[i]!]?.[text(r[i])]?.length ?? -6) + 6)].map((n) => n * 7.9 + 32)))) }));
+  const reveal = (i: number) => {
+    const b = box.current!;
+    const left = result.columns.slice(0, i).reduce((a, _, k) => a + width(k), 0);
+    if (left < b.scrollLeft) b.scrollLeft = left;
+    else if (left + width(i) + side > b.scrollLeft + b.clientWidth) b.scrollLeft = Math.min(left, left + width(i) + side - b.clientWidth);
+  };
+  const virtual = useVirtualizer({ count: rows.length, getScrollElement: () => box.current, estimateSize: () => 32, overscan: 12, scrollPaddingStart: top });
 
   const resize = (i: number) => (e: React.PointerEvent) => {
     e.preventDefault();
@@ -99,7 +127,9 @@ export function Grid(p: GridProps) {
       virtual.scrollToIndex(next);
     } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault();
-      setCell((c) => Math.max(0, Math.min(result.columns.length - 1, c + (e.key === 'ArrowRight' ? 1 : -1))));
+      const next = Math.max(0, Math.min(result.columns.length - 1, cell + (e.key === 'ArrowRight' ? 1 : -1)));
+      setCell(next);
+      reveal(next);
     } else if (e.key === 'c' && e.metaKey && p.selected !== null && !window.getSelection()?.toString()) {
       void navigator.clipboard.writeText(text(value(p.selected, cell)));
     } else if (e.key === 'Enter' && p.selected !== null && canEdit(cell, p.selected)) {
@@ -110,19 +140,20 @@ export function Grid(p: GridProps) {
 
   return (
     <div ref={box} className="grid" role="grid" aria-label="Results" aria-rowcount={rows.length + 1} tabIndex={0} onKeyDown={keys}>
-      <div style={{ width: total, minWidth: '100%', height: virtual.getTotalSize() + 52, position: 'relative' }}>
-        <div className="ghead" role="row">
+      <div style={{ width: total, minWidth: '100%', height: virtual.getTotalSize() + top, position: 'relative' }}>
+        <div className="ghead" role="row" style={{ height: top }}>
+          <div className="nr" aria-hidden style={{ width: side }} />
           {heads.map((h, i) => {
             const sorted = local ? (local.i === i ? local : null) : p.order?.column === h.name ? p.order : null;
             return (
-              <div key={i} role="columnheader" aria-sort={sorted ? (sorted.desc ? 'descending' : 'ascending') : 'none'} style={{ width: width(i) }} title={h.type ? `${h.name}, ${h.type}` : h.name}>
-                <button className="name" onClick={() => (p.onSort ? p.onSort(h.name) : setLocal({ i, desc: local?.i === i && !local.desc }))}>{h.name}{sorted ? (sorted.desc ? ' ↓' : ' ↑') : ''}</button>
+              <div key={i} role="columnheader" className={h.right ? 'right' : ''} aria-sort={sorted ? (sorted.desc ? 'descending' : 'ascending') : 'none'} style={{ width: width(i) }} title={h.type ? `${h.name}, ${h.type}` : h.name}>
+                <button className="name" onClick={() => (p.onSort ? p.onSort(h.name) : setLocal({ i, desc: local?.i === i && !local.desc }))}>{h.sign && <svg aria-hidden width="13" height="13" viewBox="0 0 14 14" className={`sign ${h.sign === 'key' || h.sign === 'link' ? `is-${h.sign}` : ''}`}><path d={SIGN[h.sign]} /></svg>}{h.name}{sorted ? (sorted.desc ? ' ↓' : ' ↑') : ''}</button>
                 <div className="sum" title="From the loaded rows">
                   {h.sum.note && <span>{h.sum.note}</span>}
                   {h.sum.bars?.map((b, k) => <i key={k} style={{ height: b }} />)}
                   {h.sum.parts?.map((x) => <button key={x.v} title={`${x.v}: ${x.n}`} aria-label={`Show ${x.v}`} disabled={!p.onFilter} onClick={() => p.onFilter?.(h.name, x.v)} style={{ flexGrow: x.n }}><b style={{ background: pillColor(x.v) }} /></button>)}
                 </div>
-                <span className="grip" onPointerDown={resize(i)} />
+                <span className="grip" title="Drag to resize, double-click to fit" onPointerDown={resize(i)} onDoubleClick={() => fit(i)} />
               </div>
             );
           })}
@@ -131,13 +162,14 @@ export function Grid(p: GridProps) {
           const row = rows[v.index]!;
           const deleted = edits.deletes.includes(row);
           return (
-            <div key={row} role="row" aria-rowindex={v.index + 2} aria-selected={row === p.selected} className={`grow${row === p.selected ? ' sel' : ''}${deleted ? ' gone' : ''}`} style={{ transform: `translateY(${v.start + 52}px)` }} onClick={() => p.onSelect(row)}>
+            <div key={row} role="row" aria-rowindex={v.index + 2} aria-selected={row === p.selected} className={`grow${row === p.selected ? ' sel' : ''}${deleted ? ' gone' : ''}`} style={{ transform: `translateY(${v.start + top}px)` }} onClick={() => p.onSelect(row)}>
+              <div className="nr" aria-hidden style={{ width: side }}>{v.index + 1}</div>
               {heads.map((h, i) => {
                 const x = value(row, i);
                 const dirty = !!edits.updates[row] && h.name in edits.updates[row]!;
                 const isEditing = editing?.row === row && editing.column === h.name;
                 return (
-                  <div key={i} role="gridcell" className={`${dirty ? 'dirty' : ''}${row === p.selected && i === cell ? ' cell' : ''}`} style={{ width: width(i) }} onClick={() => setCell(i)} onDoubleClick={() => canEdit(i, row) && setEditing({ row, column: h.name })}>
+                  <div key={i} role="gridcell" className={`${h.right ? 'right' : ''}${dirty ? ' dirty' : ''}${row === p.selected && i === cell ? ' cell' : ''}`} style={{ width: width(i) }} onClick={() => setCell(i)} onDoubleClick={() => canEdit(i, row) && setEditing({ row, column: h.name })}>
                     {isEditing
                       ? <CellInput label={h.name} start={text(x)} done={(t) => { setEditing(null); box.current?.focus({ preventScroll: true }); if (t !== null && t !== text(x)) p.onEdit(row, h.name, t); }} />
                       : <Cell v={x} head={h} label={p.labels[h.name]?.[text(x)]} onOpen={h.column?.toTable && x !== null ? () => p.onOpen(h.column!, x) : undefined} />}

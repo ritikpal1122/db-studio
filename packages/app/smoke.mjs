@@ -11,5 +11,6 @@ const page = await app.firstWindow();
 await page.getByText('Connect your first database').waitFor();
 console.log(await app.evaluate(({ app }) => `DB Studio ${app.getVersion()} opens on ${process.arch}`));
 await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
-rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+// The app opened, which is all this checks. Its last helper may still be writing here, and a leftover temporary folder is no failure.
+try { rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { console.log(`Left ${home} behind: ${e.code}`); }
 process.exit(0);

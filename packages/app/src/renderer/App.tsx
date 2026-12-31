@@ -13,6 +13,8 @@ import { Editor, type Pick } from './Editor.js';
 import { Home } from './Home.js';
 import { ColumnPicker, Filters, newRule } from './Filters.js';
 import { Grid } from './Grid.js';
+import { RowPanel } from './RowPanel.js';
+import { StartQuery } from './StartQuery.js';
 import { ago, changeSql, countEdits, defaultSchema, ENV_COLOR, groupTables, isBinary, literal, NO_EDITS, pillColumns, plural, quote, search, simpleFilter, stored, tableSql, toChanges, TYPE_NAME, typed, type Edits, type Order, type Schema, type Tab, type TableName } from './lib.js';
 
 const PAGE = 500;
@@ -210,7 +212,13 @@ export function App() {
     setCurrent(c.name);
     return full;
   };
-  const newQuery = (sql = '', title?: string) => { if (conn) add(conn, { sql, ...(title ? { title } : {}) }); };
+  const newQuery = (sql = '', title?: string) => {
+    if (!conn) return;
+    const names = new Set(live.current.tabs.filter((t) => t.conn === conn.name).map((t) => t.title));
+    let k = 1;
+    while (names.has(`Query ${k}`)) k++;
+    add(conn, { sql, title: title ?? `Query ${k}` });
+  };
   const firstOrder = (c: SavedConnection, t: TableName): Order | null => { const pk = columnsOf(c.name, t).filter((x) => x.primaryKey); return pk.length === 1 ? { column: pk[0]!.name, desc: true } : null; };
   const openTable = (c: SavedConnection, t: TableName, where = '') => {
     const same = live.current.tabs.find((x) => x.conn === c.name && x.table?.name === t.name && x.table.schema === t.schema);
@@ -246,6 +254,8 @@ export function App() {
     setModal(null);
   };
 
+  /** A tab for writing SQL that hasn't shown any rows yet. The editor gets all the room. */
+  const fresh = !!tab && !tab.table && !tab.result;
   const sourceColumns = useMemo(() => columnsOf(conn?.name ?? '', tab?.source ?? null), [tab?.source, schema.columns, conn?.name]);
   const byName = useMemo(() => new Map(sourceColumns.map((c) => [c.name, c])), [sourceColumns]);
   const keys = useMemo(() => sourceColumns.filter((c) => c.primaryKey).map((c) => c.name), [sourceColumns]);
@@ -395,7 +405,7 @@ export function App() {
                   <button className="x" aria-label={`Close ${t.title}`} onClick={() => close(t.id)}>×</button>
                 </div>
               ))}
-              <button className="quiet" aria-label="New query" title="New query (⌘T)" onClick={() => newQuery()}>+</button>
+              <button className="quiet newq" title="Write SQL in a new tab (⌘T)" onClick={() => newQuery()}><span aria-hidden>+</span>New query</button>
               <span className="grow1" />
               {tab?.table && <div className="seg">{(['data', 'structure'] as const).map((v) => <button key={v} aria-pressed={tab.view === v} onClick={() => patch(tab.id, { view: v })}>{v === 'data' ? 'Data' : 'Structure'}</button>)}</div>}
             </div>
@@ -407,8 +417,8 @@ export function App() {
               <Structure key={tab.id} conn={conn.name} table={tab.table} onOpen={(t) => openTable(conn, t)} />
             ) : (
               <>
-                <div className={`card query${sqlShown ? '' : ' slim'}`}>
-                  <form className="ask" onSubmit={(e) => { e.preventDefault(); ask(); }}>
+                <div className={`card query${sqlShown ? '' : ' slim'}${fresh ? ' fresh' : ''}`}>
+                  {(!fresh || wantClaude) && <form className="ask" onSubmit={(e) => { e.preventDefault(); ask(); }}>
                     <svg aria-hidden width="14" height="14" viewBox="0 0 14 14"><path d="M7 0.5 8.6 5.4 13.5 7 8.6 8.6 7 13.5 5.4 8.6 0.5 7 5.4 5.4Z" /></svg>
                     {plain && askColumns.length > 0 && <ColumnPicker columns={askColumns} disabled={!!tab.busy && !tab.result} more={tab.rules.length > 0} onPick={(c) => patch(tab.id, { rules: [...tab.rules, newRule(c)] })} />}
                     <input aria-label="Ask or filter" value={tab.ask} onChange={(e) => patch(tab.id, { ask: e.target.value })} placeholder={hint(askColumns, pills, wantClaude, schema.tables)} />
@@ -421,9 +431,9 @@ export function App() {
                     </>}
                     {plain && <button type="button" className="sec" aria-pressed={!!tab.showSql} title="Show or hide the SQL (⌘E)" onClick={() => patch(tab.id, { showSql: !tab.showSql })}>SQL</button>}
                     {tab.table && !plain && !tab.inTransaction && <button type="button" className="quiet" disabled={!!tab.busy} title="Leave this SQL and show the table's rows again" onClick={clearFilter}>Back to table</button>}
-                  </form>
+                  </form>}
                   {plain && tab.rules.length > 0 && <Filters key={`filters ${tab.id}`} type={conn.type} columns={askColumns} rules={tab.rules} where={tab.where} busy={!!tab.busy} suggest={known} onChange={(rules) => patch(tab.id, { rules })} onApply={(where, rules) => filter(tab, where, tab.order, rules)} />}
-                  {sqlShown && <><Editor key={tab.id} value={tab.sql} type={conn.type} columns={schema.columns} schema={defaultSchema(conn)} pick={pick} onRun={runPicked}
+                  {sqlShown && <><Editor key={tab.id} value={tab.sql} type={conn.type} columns={schema.columns} schema={defaultSchema(conn)} pick={pick} focus={fresh} onRun={runPicked}
                     onChange={(sql) => patch(tab.id, { sql, auto: false, explanation: '' })} />
                   {tab.explanation && <p className="explain">{tab.explanation}</p>}
                   <div className="runbar">
@@ -439,6 +449,7 @@ export function App() {
                   </div></>}
                   {tab.error && <div className="error" role="alert"><p>{tab.error}</p>{tab.errorSql && wantClaude && <button className="sec" disabled={!!tab.busy} onClick={fix}>Fix with Claude</button>}</div>}
                 </div>
+                {fresh && <StartQuery conn={conn.name} onUse={(sql) => patch(tab.id, { sql: tab.sql.trim() ? `${tab.sql.trimEnd()}\n\n${sql}` : sql })} />}
                 {tab.result && (
                   <div className={`card data${tab.busy === 'run' && !tab.old ? ' stale' : ''}`}>
                     <Grid result={tab.result} columns={byName} pills={pills} labels={tab.labels} edits={tab.edits} selected={tab.selected} editable={editable}
@@ -460,7 +471,7 @@ export function App() {
             )}
           </section>
           {tab?.view === 'data' && tab.result && (tab.selected !== null || tab.edits.inserts.length > 0) && (
-            <Details onTrace={(value) => setModal({ kind: 'trace', value })} key={`${tab.id} ${tab.selected}`} tab={tab} columns={byName} all={schema.columns} editable={editable} onEdit={edit} onEdits={setEdits} onClose={() => { patch(tab.id, { selected: null }); if (tab.edits.inserts.some((i) => !Object.keys(i).length)) setEdits({ inserts: tab.edits.inserts.filter((i) => Object.keys(i).length) }); }}
+            <RowPanel pills={pills} onTrace={(value) => setModal({ kind: 'trace', value })} key={tab.id} tab={tab} columns={byName} all={schema.columns} editable={editable} onEdit={edit} onEdits={setEdits} onClose={() => { patch(tab.id, { selected: null }); if (tab.edits.inserts.some((i) => !Object.keys(i).length)) setEdits({ inserts: tab.edits.inserts.filter((i) => Object.keys(i).length) }); }}
               onOpen={(t, column, v) => openTable(conn, t, `${quote(conn.type, column)} = ${/^\d+$/.test(text(v)) ? text(v) : literal(conn.type, v)}`)} />
           )}
         </main>
@@ -562,42 +573,6 @@ function Sidebar({ conn, schema, open, onOpen, onReload, onQuery, onTrust, onEdi
         {history.length > 0 && <button className="quiet" onClick={() => { void api.clearHistory().then(() => setHistory([])); }}>Clear history</button>}</div>}
       <Credit />
     </nav>
-  );
-}
-
-function Details({ tab, columns, all, editable, onEdit, onEdits, onClose, onOpen, onTrace }: { onTrace(value: string): void; tab: Tab; columns: Map<string, SchemaColumn>; all: SchemaColumn[]; editable: boolean; onEdit(row: number, column: string, v: string | null): void; onEdits(e: Partial<Edits>): void; onClose(): void; onOpen(t: TableName, column: string, v: unknown): void }) {
-  const r = tab.result!;
-  const row = tab.selected;
-  const { inserts, deletes, updates } = tab.edits;
-  const deleted = row !== null && deletes.includes(row);
-  const at = (c: string) => { const e = row === null ? undefined : updates[row]; return e && c in e ? e[c] : row === null ? null : r.rows[row]![r.columns.indexOf(c)]; };
-  const title = row === null ? '' : text(at(r.columns.find((c) => /^(name|title|full_name|email|username)$/i.test(c)) ?? r.columns[0]!)) || 'Row';
-  const kind = tab.source?.name ?? '';
-  const key = [...columns.values()].filter((c) => c.primaryKey);
-  const id = row !== null && key.length === 1 && r.columns.includes(key[0]!.name) ? text(r.rows[row]![r.columns.indexOf(key[0]!.name)]) : '';
-  const linked = row === null || !tab.source ? [] : all.filter((c) => c.toTable === tab.source!.name && c.toSchema === tab.source!.schema && c.toColumn && r.columns.includes(c.toColumn));
-  return (
-    <aside aria-label="Selected row">
-      {inserts.map((x, i) => (
-        <div key={i} className="newrow">
-          <div className="top"><h2>New row</h2><button className="x" aria-label="Remove new row" onClick={() => onEdits({ inserts: inserts.filter((_, k) => k !== i) })}>×</button></div>
-          {[...columns.values()].filter((c) => !isBinary(c.type)).map((c) => <label key={c.name}><span title={c.type}>{c.name}</span><input aria-label={`New ${c.name}`} value={text(x[c.name])} placeholder="default" onChange={(e) => { const next = { ...x }; if (e.target.value === '') delete next[c.name]; else next[c.name] = e.target.value; onEdits({ inserts: inserts.map((y, k) => (k === i ? next : y)) }); }} /></label>)}
-        </div>
-      ))}
-      {row !== null && <>
-        <div className="top"><div>{kind && <small className="dim">{kind}</small>}<h2>{title}</h2></div><button className="x" aria-label="Close details" onClick={onClose}>×</button></div>
-        <div className="fields">{r.columns.map((c, i) => {
-          const v = at(c);
-          const locked = !editable || deleted || !columns.has(c) || isBinary(columns.get(c)!.type);
-          const long = text(v).length > 40;
-          const props = { 'aria-label': c, value: text(v), readOnly: locked, placeholder: v === null ? 'null' : '', className: updates[row] && c in updates[row]! ? 'dirty' : '', onChange: (e: { target: { value: string } }) => onEdit(row, c, e.target.value) };
-          return <div key={i} className={long ? 'long' : ''}><span title={columns.get(c)?.type ?? c}>{c}</span>{long ? <textarea rows={Math.min(8, Math.ceil(text(v).length / 34))} {...props} /> : <input {...props} />}{!locked && v !== null && !columns.get(c)!.primaryKey && <button className="setnull" title={`Set ${c} to null`} aria-label={`Set ${c} to null`} onClick={() => onEdit(row, c, null)}>∅</button>}</div>;
-        })}</div>
-        {id && <button className="sec" onClick={() => onTrace(id)}>Find this ID in every table</button>}
-        {linked.length > 0 && <div className="linked"><span>Linked rows</span>{linked.map((c) => <button key={`${c.schema}.${c.table}.${c.name}`} className="sec" onClick={() => onOpen({ schema: c.schema, name: c.table }, c.name, r.rows[row]![r.columns.indexOf(c.toColumn!)])}><span>{c.table}</span><span className="dim">{c.name} ›</span></button>)}</div>}
-        {editable && <button className="quiet bad" onClick={() => { const { [row]: _, ...rest } = updates; onEdits(deleted ? { deletes: deletes.filter((x) => x !== row) } : { deletes: [...deletes, row], updates: rest }); }}>{deleted ? 'Keep this row' : 'Delete this row'}</button>}
-      </>}
-    </aside>
   );
 }
 

@@ -210,7 +210,7 @@ test('add and delete rows, conflict, and unsaved changes are protected', async (
   await page.getByRole('button', { name: 'Save to mssql' }).click();
   await expect(cell(page, 'Temp ünï')).toBeVisible();
   await cell(page, 'Temp ünï').click();
-  await page.getByRole('button', { name: 'Delete this row' }).click();
+  await page.getByRole('button', { name: 'Delete row' }).click();
   await page.getByRole('button', { name: 'Review' }).click();
   await page.getByRole('button', { name: 'Save to mssql' }).click();
   await expect(cell(page, 'Temp ünï')).toBeHidden();
@@ -248,7 +248,7 @@ test('follows an ID from table to table', async ({ page }) => {
   await connect(page, 'mysql');
   await page.locator('nav').getByRole('button', { name: 'projects', exact: true }).click();
   await cell(page, 'Mobile app').click();
-  await page.getByRole('button', { name: 'Find this ID in every table' }).click();
+  await page.getByRole('button', { name: 'Find this ID' }).click();
   const d = page.getByRole('dialog');
   await expect(d).toContainText('row in projects: Mobile app');
   await d.getByRole('button', { name: /^owner_id/ }).click();
@@ -443,4 +443,70 @@ test('shows how tables are linked, from names saved earlier', async ({ page, hom
   await map.getByRole('button', { name: 'Open rows' }).click();
   await expect(map).toBeHidden();
   await expect(page.locator('.tab.on')).toContainText('alone');
+});
+
+test('shows a whole row in a panel that can be resized and searched', async ({ page }) => {
+  await connect(page, 'mysql', { write: true });
+  await page.getByRole('button', { name: 'New query', exact: true }).first().click();
+  const uuid = 'aae1a525-9e9b-4e1d-84c5-dfc1a3376d5e';
+  await write(page, `SELECT '${uuid}' AS id, 'running' AS status, NULL AS ended_at, '' AS remark, 7 AS priority, 'web' AS kind, 1 AS max_origin_concurrent_sessions, '{"region":"eastus2","big":12345678901234567890}' AS config`);
+  await page.keyboard.press('Meta+Enter');
+  await cell(page, uuid).click();
+  const panel = page.getByLabel('Selected row');
+  await expect(panel.getByRole('group', { name: 'config' })).toHaveText('{\n  "region": "eastus2",\n  "big": 12345678901234567890\n}');
+  // No value and no name is cut off, even in the narrow panel.
+  expect(await panel.locator('.name, textarea').evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight + 1).map((e) => e.textContent))).toEqual([]);
+
+  const width = async () => Math.round((await panel.boundingBox())!.width);
+  const first = await width();
+  const grip = panel.getByRole('separator');
+  const b = (await grip.boundingBox())!;
+  await page.mouse.move(b.x + 4, b.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(b.x - 196, b.y + 200, { steps: 4 });
+  await page.mouse.up();
+  expect(await width()).toBe(first + 200);
+  await page.mouse.move(b.x - 196, b.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(5, b.y + 200, { steps: 4 });
+  await page.mouse.up();
+  expect((await grid(page).boundingBox())!.width).toBeGreaterThan(330);
+  await grip.dblclick();
+  expect(await width()).toBe(first);
+  await panel.getByRole('button', { name: 'Make the panel wide' }).click();
+  const wide = await width();
+  expect(wide).toBeGreaterThan(first + 200);
+  await panel.getByRole('button', { name: 'Close details' }).click();
+  await cell(page, uuid).click();
+  expect(await width()).toBe(wide);
+
+  await panel.getByLabel('Find a field').fill('eastus');
+  await expect(panel.locator('.fields > div')).toHaveCount(1);
+  await panel.getByLabel('Find a field').fill('');
+  await panel.getByRole('button', { name: 'Hide empty' }).click();
+  await expect(panel.locator('.fields > div')).toHaveCount(6);
+  await panel.getByRole('button', { name: 'Show 2 empty' }).click();
+  await expect(panel.locator('.fields > div')).toHaveCount(8);
+});
+
+test('opens a fresh tab for writing SQL and offers earlier queries', async ({ page }) => {
+  await connect(page, 'mysql');
+  const add = page.locator('.tabs').getByRole('button', { name: 'New query', exact: true });
+  await add.click();
+  await expect(page.locator('.tab.on')).toContainText('Query 1');
+  // Ready to type, with no click into the editor.
+  await expect(page.getByLabel('SQL query')).toBeFocused();
+  await page.keyboard.insertText('SELECT name, 5 AS n FROM projects');
+  expect((await page.locator('.editor').boundingBox())!.height).toBeGreaterThan(300);
+  await page.keyboard.press('Meta+Enter');
+  await expect(cell(page, 'Mobile app')).toBeVisible();
+  await expect(grid(page).locator('.nr').nth(1)).toHaveText('1');
+  await add.click();
+  await expect(page.locator('.tab.on')).toContainText('Query 2');
+  await expect(grid(page)).toBeHidden();
+  await page.keyboard.insertText('SELECT 1');
+  await page.getByRole('group', { name: 'Start from an earlier query' }).getByRole('button', { name: /5 AS n/ }).click();
+  // What was typed stays.
+  await expect(page.getByLabel('SQL query')).toContainText('SELECT 1');
+  await expect(page.getByLabel('SQL query')).toContainText('5 AS n');
 });
