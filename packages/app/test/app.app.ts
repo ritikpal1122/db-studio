@@ -1,4 +1,5 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron, expect, test as base, type ElectronApplication, type Page } from '@playwright/test';
@@ -384,4 +385,62 @@ test('starts with every connection and connects only to the one you pick', async
   await expect(row('one')).toContainText('Not opened yet');
   await page.getByRole('button', { name: 'Settings of one' }).click();
   await expect(page.getByRole('dialog').getByRole('heading')).toContainText('one');
+});
+
+test('shows how tables are linked, from names saved earlier', async ({ page, home }) => {
+  await page.evaluate(() => window.dbStudio.call('saveConnection', { name: 'one', environment: 'dev', type: 'mysql', host: '127.0.0.1', port: 1, database: 'shop', user: 'reader', tls: 'off', claudeAccess: 'off' }, { db: 'x' }, {}));
+  const c = (table: string, name: string, to: string | null = null) => ({ schema: 'shop', table, name, type: 'bigint', primaryKey: name === 'id', toSchema: to && 'shop', toTable: to, toColumn: to && 'id' });
+  const names = ['customers', 'orders', 'notes', 'alone'];
+  mkdirSync(join(home, 'schemas'), { recursive: true });
+  writeFileSync(join(home, 'schemas', `${createHash('sha256').update('one').digest('hex').slice(0, 24)}.json`), JSON.stringify({
+    place: JSON.stringify(['mysql', '127.0.0.1', 1, 'shop', 'reader', null]), tables: names.map((name) => ({ schema: 'shop', name, kind: 'table', estimatedRows: 1 })),
+    columns: [...names.map((n) => c(n, 'id')), c('orders', 'customer_id', 'customers'), c('notes', 'order_id')],
+  }));
+  await page.reload();
+  await page.getByRole('button', { name: /^one/ }).click();
+  await expect(page.locator('nav').getByRole('button', { name: 'orders', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Map', exact: true }).click();
+  const map = page.getByRole('dialog');
+  const node = (name: string) => map.locator('.canvas').getByRole('button', { name: new RegExp(`^${name}`) });
+  await expect(map.locator('.canvas .node')).toHaveCount(3);
+  await node('orders').click();
+  await expect(map.locator('.here')).toContainText('orders');
+  await expect(map).toContainText('Points to 1 table');
+  await expect(map).toContainText('3 tables of 4');
+  await expect(node('notes')).toHaveClass(/likely/);
+  await expect(node('notes')).toHaveAttribute('title', /notes\.order_id → orders\.id\nLikely/);
+  await map.getByLabel('Show likely links').uncheck();
+  await expect(node('notes')).toBeHidden();
+  await map.getByLabel('Show likely links').check();
+  await node('customers').click();
+  await expect(map.locator('.here')).toContainText('customers');
+  const back = map.getByRole('button', { name: 'Back' });
+  await back.click();
+  await expect(map.locator('.here')).toContainText('orders');
+  await back.click();
+  await expect(map.locator('.canvas .node')).toHaveCount(3);
+  await expect(back).toBeDisabled();
+  await map.getByRole('button', { name: 'Zoom in' }).click();
+  const placed = await map.locator('.stage').getAttribute('style');
+  await node('customers').click();
+  await expect(map.locator('.here')).toContainText('customers');
+  await page.keyboard.press('Meta+[');
+  await expect(map.locator('.canvas .node')).toHaveCount(3);
+  expect(await map.locator('.stage').getAttribute('style')).toBe(placed);
+  await expect(map.locator('.canvas .node')).toHaveCount(3);
+  await node('notes').click();
+  await expect(map.locator('.here')).toContainText('notes');
+  await map.getByLabel('Find a table on the map').fill('alo');
+  await page.keyboard.press('Enter');
+  await expect(map).toContainText('No table points to it');
+  await back.click();
+  await node('orders').click();
+  await page.keyboard.press('Escape');
+  await expect(map).toBeHidden();
+  await page.getByRole('button', { name: 'Map', exact: true }).click();
+  await map.getByLabel('Find a table on the map').fill('alo');
+  await page.keyboard.press('Enter');
+  await map.getByRole('button', { name: 'Open rows' }).click();
+  await expect(map).toBeHidden();
+  await expect(page.locator('.tab.on')).toContainText('alone');
 });

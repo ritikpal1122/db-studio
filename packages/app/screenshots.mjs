@@ -58,6 +58,10 @@ async function shoot(theme) {
     await dialog.getByText(/^Found in/).waitFor();
     await picture('find-id');
     await page.keyboard.press('Escape');
+    await button('Map').click();
+    await dialog.locator('.node').first().waitFor();
+    await picture('map');
+    await page.keyboard.press('Escape');
     await page.locator('.tabs').getByRole('button', { name: 'New query', exact: true }).first().click();
     await page.getByLabel('SQL query').click();
     await page.keyboard.insertText("UPDATE products SET price = price * 0.9 WHERE category = 'Kitchen'");
@@ -73,7 +77,7 @@ async function shoot(theme) {
     await picture('query');
   } finally {
     await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
-    rmSync(home, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 }
 await Promise.all(['dark', 'light'].map(shoot));

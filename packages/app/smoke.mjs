@@ -11,5 +11,5 @@ const page = await app.firstWindow();
 await page.getByText('Connect your first database').waitFor();
 console.log(await app.evaluate(({ app }) => `DB Studio ${app.getVersion()} opens on ${process.arch}`));
 await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
-rmSync(home, { recursive: true, force: true });
+rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 process.exit(0);

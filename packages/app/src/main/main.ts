@@ -272,7 +272,7 @@ function open(): void {
 const command = (label: string, accelerator: string, name: string): MenuItemConstructorOptions => ({ label, accelerator, click: () => window?.webContents.send('command', name) });
 const menu = Menu.buildFromTemplate([
   { role: 'appMenu' },
-  { label: 'File', submenu: [command('New Query', 'Cmd+T', 'new'), command('Go to Table', 'Cmd+K', 'palette'), command('Find an ID in Every Table', 'Cmd+Shift+F', 'trace'), command('Open Database', 'Cmd+O', 'database'), command('All Connections', 'Cmd+Shift+O', 'home'), command('New Connection', 'Cmd+N', 'connect'), { type: 'separator' }, command('Review Changes', 'Cmd+S', 'review'), command('Close Tab', 'Cmd+W', 'close')] },
+  { label: 'File', submenu: [command('New Query', 'Cmd+T', 'new'), command('Go to Table', 'Cmd+K', 'palette'), command('Find an ID in Every Table', 'Cmd+Shift+F', 'trace'), command('Map of the Tables', 'Cmd+Shift+M', 'map'), command('Open Database', 'Cmd+O', 'database'), command('All Connections', 'Cmd+Shift+O', 'home'), command('New Connection', 'Cmd+N', 'connect'), { type: 'separator' }, command('Review Changes', 'Cmd+S', 'review'), command('Close Tab', 'Cmd+W', 'close')] },
   { role: 'editMenu' },
   { label: 'View', submenu: [command('Run Again', 'Cmd+R', 'reload'), command('Show or Hide SQL', 'Cmd+E', 'sql'), command('Switch Theme', 'Cmd+Shift+L', 'theme'), { type: 'separator' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
   { role: 'windowMenu' },
