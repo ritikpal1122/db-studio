@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, shell, type MenuItemConstructorOptions } from 'electron';
 import { CanWriteError, DbStudioError, defaultHome, Engine, MemoryStore, UnknownHostKeyError, type Change, type Connection, type Row, type SchemaColumn, type TableInfo } from '@db-studio/engine';
 import { UNSAVED, type Answer, type Api, type SavedQuery, type SshLogin } from '../shared/api.js';
-import { csv, json } from '../shared/text.js';
+import { connectProblem, csv, json } from '../shared/text.js';
 import { Claude } from './claude.js';
 
 const RUN_LIMIT_MS = 5 * 60_000;
@@ -248,7 +248,7 @@ ipcMain.handle('call', async (event, method: string, args: unknown[]): Promise<A
       return { ok: false, error: { message: e.message, code: 'unknown-host' } };
     }
     if (e instanceof CanWriteError) return { ok: false, error: { message: e.message, code: 'can-write' } };
-    return { ok: false, error: { message: (e as Error).message, inTransaction: (e as { inTransaction?: boolean }).inTransaction } };
+    return { ok: false, error: { message: connectProblem((e as Error).message), inTransaction: (e as { inTransaction?: boolean }).inTransaction } };
   }
 });
 
@@ -272,7 +272,7 @@ function open(): void {
 const command = (label: string, accelerator: string, name: string): MenuItemConstructorOptions => ({ label, accelerator, click: () => window?.webContents.send('command', name) });
 const menu = Menu.buildFromTemplate([
   { role: 'appMenu' },
-  { label: 'File', submenu: [command('New Query', 'Cmd+T', 'new'), command('Go to Table', 'Cmd+K', 'palette'), command('Find an ID in Every Table', 'Cmd+Shift+F', 'trace'), command('Open Database', 'Cmd+O', 'database'), command('New Connection', 'Cmd+N', 'connect'), { type: 'separator' }, command('Review Changes', 'Cmd+S', 'review'), command('Close Tab', 'Cmd+W', 'close')] },
+  { label: 'File', submenu: [command('New Query', 'Cmd+T', 'new'), command('Go to Table', 'Cmd+K', 'palette'), command('Find an ID in Every Table', 'Cmd+Shift+F', 'trace'), command('Open Database', 'Cmd+O', 'database'), command('All Connections', 'Cmd+Shift+O', 'home'), command('New Connection', 'Cmd+N', 'connect'), { type: 'separator' }, command('Review Changes', 'Cmd+S', 'review'), command('Close Tab', 'Cmd+W', 'close')] },
   { role: 'editMenu' },
   { label: 'View', submenu: [command('Run Again', 'Cmd+R', 'reload'), command('Show or Hide SQL', 'Cmd+E', 'sql'), command('Switch Theme', 'Cmd+Shift+L', 'theme'), { type: 'separator' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
   { role: 'windowMenu' },

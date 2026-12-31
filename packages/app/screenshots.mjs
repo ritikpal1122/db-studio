@@ -32,6 +32,9 @@ async function shoot(theme) {
       await window.dbStudio.call('saveConnection', { ...c, name: 'shop-stage', environment: 'stage' }, pw, {});
     });
     await page.reload();
+    await button('Add a connection').waitFor();
+    await picture('connections');
+    await page.getByRole('button', { name: /^shop-dev/ }).click();
     await table('orders').waitFor();
     await picture('start');
     await table('orders').click();

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { SchemaColumn } from '@db-studio/engine';
 import { Claude, describe as schemaText, errorWithoutValues } from '../src/main/claude.js';
-import { csv, json } from '../src/shared/text.js';
+import { connectProblem, csv, json } from '../src/shared/text.js';
 import { groupTables, literal, opsFor, pillColumns, quote, ruleSql, search, simpleFilter } from '../src/renderer/lib.js';
 
 const col = (name: string, type: string, table = 'projects'): SchemaColumn => ({ schema: 'shop', table, name, type, primaryKey: name === 'id', toSchema: null, toTable: null, toColumn: null });
@@ -70,4 +70,12 @@ it('keeps a very large schema short, with the matching tables first', () => {
   const s = schemaText([...many, col('id', 'bigint', 'invoices')], 'show unpaid invoices');
   expect(s.startsWith('shop.invoices(')).toBe(true);
   expect(s.length).toBeLessThan(85_000);
+});
+
+it('says what to do when a server cannot be reached', () => {
+  expect(connectProblem('connect ETIMEDOUT')).toBe("The server didn't answer. Check that your internet or VPN is on, then try again.");
+  expect(connectProblem('connection timeout')).toMatch(/^The server didn't answer/);
+  expect(connectProblem('connect ECONNREFUSED 127.0.0.1:1')).toMatch(/^Nothing is listening/);
+  expect(connectProblem("Can't connect to the SSH server. getaddrinfo ENOTFOUND db.test")).toMatch(/^Can't connect to the SSH server\. The host name wasn't found/);
+  expect(connectProblem("Unknown column 'connect' in 'field list'")).toBe("Unknown column 'connect' in 'field list'");
 });
