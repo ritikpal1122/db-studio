@@ -1,3 +1,5 @@
+<img src="docs/images/icon.png" width="96" alt="">
+
 # DB Studio
 
 A fast Mac app for MySQL, Postgres and SQL Server that shows you what a change will do before it happens. Claude can help write queries, if you let it.
