@@ -49,6 +49,7 @@ export interface Tab {
 
 export interface Schema { tables: TableInfo[]; columns: SchemaColumn[]; error: string; unknownHost: boolean; loading: boolean }
 
+export const TYPE_NAME = { mysql: 'MySQL', postgres: 'Postgres', mssql: 'SQL Server' } as const;
 export const ENV_COLOR = { dev: 'var(--g)', stage: 'var(--y)', prod: 'var(--r)' } as const;
 export const tint = (c: string, n = 16) => `color-mix(in srgb, ${c} ${n}%, transparent)`;
 export const plural = (n: number, w: string) => `${n.toLocaleString('en')} ${w}${n === 1 ? '' : 's'}`;
@@ -210,7 +211,7 @@ export function changeSql(c: SavedConnection, t: TableName, x: Change): string {
   return `UPDATE ${tableRef(c, t)} SET ${list(x.after, ', ')} WHERE ${list(x.key, ' AND ')};`;
 }
 
-export const ago = (at: number, now = Date.now()) => { const m = Math.floor((now - at) / 60_000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ago`; };
+export const ago = (at: number, now = Date.now()) => { const m = Math.floor((now - at) / 60_000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 2880 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} days ago`; };
 
 /** Names that contain the search, the exact one first, then those that start with it. */
 export function search<T>(items: T[], q: string, name: (x: T) => string): T[] {

@@ -23,7 +23,13 @@ A fast Mac app for MySQL, Postgres and SQL Server that shows you what a change w
 
 ## Install
 
-You need a Mac and [Node.js](https://nodejs.org) 22.13 or later. There is no ready-made download yet, so you build it:
+**[Download DB Studio](https://github.com/ritikpal1122/db-studio/releases/latest)** for your Mac: `apple-silicon` for an M1 chip or newer, `intel` for an older one. Unzip it and drag DB Studio to Applications.
+
+The app isn't signed with an Apple Developer ID, so macOS blocks it the first time. Try to open it once, then go to System Settings, Privacy & Security, and choose **Open Anyway**.
+
+### Build it yourself
+
+You need a Mac and [Node.js](https://nodejs.org) 22.13 or later:
 
 ```bash
 npm install
@@ -98,7 +104,7 @@ There is a command line too: `npx db-studio add`, `npx db-studio access shop-dev
 ## Not there yet
 
 - Windows and Linux
-- A signed app to download
+- An app signed with an Apple Developer ID
 - Windows or Azure AD sign-in for SQL Server
 
 ## Help out

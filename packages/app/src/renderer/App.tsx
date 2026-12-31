@@ -9,11 +9,11 @@ import { Dialog } from './Dialog.js';
 import { OpenDatabase } from './OpenDatabase.js';
 import { TraceId, type Trail } from './TraceId.js';
 import { Editor, type Pick } from './Editor.js';
+import { Home } from './Home.js';
 import { ColumnPicker, Filters, newRule } from './Filters.js';
 import { Grid } from './Grid.js';
-import { ago, changeSql, countEdits, defaultSchema, ENV_COLOR, groupTables, isBinary, literal, NO_EDITS, pillColumns, plural, quote, search, simpleFilter, tableSql, toChanges, typed, type Edits, type Order, type Schema, type Tab, type TableName } from './lib.js';
+import { ago, changeSql, countEdits, defaultSchema, ENV_COLOR, groupTables, isBinary, literal, NO_EDITS, pillColumns, plural, quote, search, simpleFilter, tableSql, toChanges, TYPE_NAME, typed, type Edits, type Order, type Schema, type Tab, type TableName } from './lib.js';
 
-const TYPE_NAME = { mysql: 'MySQL', postgres: 'Postgres', mssql: 'SQL Server' };
 const PAGE = 500;
 /** Rows seen earlier, kept in memory only, so opening a table again shows something at once. */
 interface Seen { result: Ran; source: TableName | null; labels: Tab['labels']; at: number }
@@ -48,7 +48,8 @@ interface Saved { tab: string; conn: string; table: TableName; undo: Change[] | 
 export function App() {
   const [theme, setTheme] = useState<'dark' | 'light'>(() => stored('theme', 'dark'));
   const [connections, setConnections] = useState<SavedConnection[] | null>(null);
-  const [current, setCurrent] = useState<string | null>(() => stored('connection', null));
+  const [current, setCurrent] = useState<string | null>(null);
+  const [used, setUsed] = useState<Record<string, number>>(() => stored('used', {}));
   const [schemas, setSchemas] = useState<Record<string, Schema>>({});
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [active, setActive] = useState<Record<string, string>>({});
@@ -84,7 +85,7 @@ export function App() {
   const loadConnections = useCallback(async () => {
     const all = await api.connections();
     setConnections(all);
-    setCurrent((c) => (all.some((x) => x.name === c) ? c : (all[0]?.name ?? null)));
+    setCurrent((c) => (all.some((x) => x.name === c) ? c : null));
     return all;
   }, []);
 
@@ -92,7 +93,7 @@ export function App() {
   useEffect(() => { document.documentElement.dataset['theme'] = theme; localStorage.setItem('theme', JSON.stringify(theme)); }, [theme]);
   useEffect(() => {
     if (!current || !connections) return;
-    localStorage.setItem('connection', JSON.stringify(current));
+    setUsed((u) => { const next = { ...u, [current]: Date.now() }; localStorage.setItem('used', JSON.stringify(next)); return next; });
     if (!schemas[current]) void loadSchema(current);
   }, [current, connections]);
   useEffect(() => {
@@ -319,6 +320,7 @@ export function App() {
   };
   const clearFilter = () => { if (tab) { patch(tab.id, { ask: '' }); filter(tab, ''); } };
   const actions: Record<string, () => void> = {
+    home: () => setCurrent(null),
     new: () => newQuery(), palette: () => setModal({ kind: 'palette' }), trace: () => { if (conn) setModal({ kind: 'trace', value: '' }); }, database: () => { if (conn) setModal({ kind: 'databases', name: conn.name }); }, connect: () => setModal({ kind: 'connection' }),
     review: () => { if (tab && countEdits(tab.edits)) setModal({ kind: 'review' }); }, close: () => { if (tab) close(tab.id); },
     sql: () => { if (tab && plain && tab.view === 'data') patch(tab.id, { showSql: !tab.showSql }); },
@@ -334,6 +336,7 @@ export function App() {
   const n = tab ? countEdits(tab.edits) : 0;
   const modalTab = modal && 'tab' in modal ? tabs.find((t) => t.id === modal.tab) : null;
   if (!connections) return null;
+  const opened = connections.filter((c) => schemas[c.name]);
   const wantClaude = conn?.claudeAccess !== 'off';
   const explain = () => { if (!tab || !conn) return; if (!wantClaude) return setModal({ kind: 'connection', name: conn.name }); const p = pick.current?.(); const sql = p && statementAt(p.text, p.cursor, conn.type)?.text; if (sql) void claude(tab, async () => ({ explanation: await api.explain(conn.name, sql) })); };
   const fix = () => {
@@ -355,10 +358,11 @@ export function App() {
   return (
     <div className="app">
       <header className={conn?.environment === 'prod' ? 'prod' : ''}>
-        {conn && <div className="seg conns" role="group" aria-label="Connections">
-          {connections.map((c) => (
-            <button key={c.name} aria-pressed={c.name === conn?.name} onClick={() => setCurrent(c.name)} title={`${c.database} on ${c.host}`}>
-              <span className="dot" style={{ background: ENV_COLOR[c.environment] }} />{c.name}{tabs.some((t) => t.conn === c.name && (countEdits(t.edits) || t.inTransaction)) && <span className="unsaved" title="Has changes that are not saved" />}
+        {connections.length > 0 && <button className="sec" aria-pressed={!conn} onClick={actions['home']} title="Show every connection (⌘⇧O)">All connections</button>}
+        {opened.length > 0 && <div className="seg conns" role="group" aria-label="Open connections">
+          {opened.map((c) => (
+            <button key={c.name} aria-pressed={c.name === conn?.name} onClick={() => setCurrent(c.name)} title={`${c.database} on ${c.host}${schemas[c.name]?.error ? '. Not connected' : ''}`}>
+              <span className={`dot${schemas[c.name]?.error ? ' off' : ''}`} style={{ color: ENV_COLOR[c.environment] }} />{c.name}{tabs.some((t) => t.conn === c.name && (countEdits(t.edits) || t.inTransaction)) && <span className="unsaved" title="Has changes that are not saved" />}
             </button>
           ))}
           <button aria-label="New connection" title="New connection" onClick={() => setModal({ kind: 'connection' })}>+</button>
@@ -371,7 +375,9 @@ export function App() {
         <button className="quiet" onClick={actions['theme']}>{theme === 'dark' ? 'Light theme' : 'Dark theme'}</button>
       </header>
 
-      {!conn ? (
+      {!conn && connections.length ? (
+        <Home connections={connections} schemas={schemas} used={used} onOpen={(name) => { setCurrent(name); if (schemas[name]?.error) void loadSchema(name); }} onEdit={(name) => setModal({ kind: 'connection', name })} onAdd={() => setModal({ kind: 'connection' })}><Credit /></Home>
+      ) : !conn ? (
         <div className="welcome"><h1>Connect your first database</h1><p>MySQL, Postgres or SQL Server, directly or through SSH. Passwords stay in your Mac's Keychain.</p><button className="pri" onClick={() => setModal({ kind: 'connection' })}>Add a connection</button><Credit /></div>
       ) : (
         <main>

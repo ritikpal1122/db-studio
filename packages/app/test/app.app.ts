@@ -5,7 +5,7 @@ import { _electron, expect, test as base, type ElectronApplication, type Page } 
 
 type Fixtures = { home: string; app: ElectronApplication; page: Page };
 const test = base.extend<Fixtures>({
-  home: async ({}, use) => { const home = mkdtempSync(join(tmpdir(), 'db-studio-ui-')); await use(home); rmSync(home, { recursive: true, force: true }); },
+  home: async ({}, use) => { const home = mkdtempSync(join(tmpdir(), 'db-studio-ui-')); await use(home); rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); },
   app: async ({ home }, use) => {
     const { ELECTRON_RUN_AS_NODE: _, ...env } = process.env as Record<string, string>;
     const app = await _electron.launch({ args: [join(import.meta.dirname, '..'), `--user-data-dir=${join(home, 'chrome')}`], env: { ...env, DB_STUDIO_HOME: home, DB_STUDIO_MEMORY_SECRETS: '1', DB_STUDIO_HIDDEN: '1' } });
@@ -358,4 +358,30 @@ test('an SSH login is typed once and reused', async ({ page, home }) => {
     { name: 'three', type: 'mysql', environment: 'dev', host: 'mysql', port: 3306, database: 'shop', user: 'reader', tls: 'on', claudeAccess: 'off', ssh: { host: 'elsewhere.test', port: 22, user: 'tunnel' } }, { db: 'x' }, { from: 'one' }));
   expect(r.ok).toBe(false);
   expect(readFileSync(join(home, 'connections.json'), 'utf8')).not.toMatch(/-test-1|elsewhere/);
+});
+
+test('starts with every connection and connects only to the one you pick', async ({ page }) => {
+  const c = { type: 'mysql', host: '127.0.0.1', port: 1, database: 'shop', user: 'reader', tls: 'off', claudeAccess: 'off' };
+  await page.evaluate(async (all) => { for (const x of all) await window.dbStudio.call('saveConnection', x, { db: 'x' }, {}); }, [{ ...c, name: 'one', environment: 'dev' }, { ...c, name: 'two', environment: 'prod', type: 'postgres' }]);
+  await page.reload();
+  const row = (name: string) => page.locator('.conn').filter({ has: page.getByText(name, { exact: true }) });
+  const open = page.getByRole('group', { name: 'Open connections' });
+  await expect(row('one')).toContainText('Not opened yet');
+  await expect(row('two')).toContainText('Postgres, shop');
+  await expect(open).toBeHidden();
+  await expect(page.locator('nav')).toBeHidden();
+
+  await page.getByLabel('Find a connection').fill('prod');
+  await expect(row('one')).toBeHidden();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('header')).toHaveClass('prod');
+  await expect(page.getByRole('alert')).toContainText('Nothing is listening at this address');
+  await expect(open.locator('.dot')).toHaveClass('dot off');
+
+  await page.getByRole('button', { name: 'All connections' }).click();
+  await expect(row('two')).toContainText('Not connected');
+  await expect(page.locator('.conn').first()).toContainText('two');
+  await expect(row('one')).toContainText('Not opened yet');
+  await page.getByRole('button', { name: 'Settings of one' }).click();
+  await expect(page.getByRole('dialog').getByRole('heading')).toContainText('one');
 });

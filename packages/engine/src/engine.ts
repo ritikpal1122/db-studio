@@ -125,13 +125,30 @@ export class Engine {
     let session: Session;
     try { session = await (await this.connect(c, writes)).driver.openSession(!writes); } catch (e) { throw clean(e, c, false); }
     let lost = false;
+    let running: symbol | undefined;
+    let stopping: Promise<void> | undefined;
+    const stop = () => (stopping = session.cancel());
     return {
       get inTransaction() { return !lost && session.inTransaction; },
       /** The connection dropped, along with any open transaction. */
       get lost() { return lost; },
-      cancel: () => session.cancel(),
+      cancel: async () => {
+        const mine = running;
+        await stop();
+        // A stop that reaches the server before the query does nothing, so it is sent again while the query still runs.
+        void (async () => {
+          for (let i = 0; mine && i < 20; i++) {
+            await new Promise((r) => setTimeout(r, 300));
+            if (running !== mine) return;
+            await stop().catch(() => {});
+          }
+        })();
+      },
       close: () => session.close(),
       run: async (sql, maxRows) => {
+        const mine = running = Symbol();
+        // A stop meant for the last query must not hit this one.
+        await stopping?.catch(() => {});
         const start = performance.now();
         const log = (rows: number | null, error: string | null) => this.history.add({ connection: c.name, who: 'you', sql, durationMs: performance.now() - start, rows, error });
         try {
@@ -147,7 +164,7 @@ export class Engine {
           const shown = clean(e, c, false);
           log(null, shown.message);
           throw shown;
-        }
+        } finally { if (running === mine) running = undefined; }
       },
     };
   }

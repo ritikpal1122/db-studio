@@ -38,6 +38,13 @@ describe.each<DbType>(['mysql', 'postgres', 'mssql'])('%s session', (type) => {
     expect((await s.run('SELECT id FROM users', 5)).rows.length).toBeGreaterThan(1);
   });
 
+  it('stops a query even if you stop it at once, and leaves the next one alone', async () => {
+    const slow = s.run('SELECT COUNT(*) FROM big a, big b, big c, big d WHERE a.id + b.id + c.id + d.id = 7', 5).then(() => 'finished', () => 'stopped');
+    await s.cancel();
+    expect(await Promise.race([slow, new Promise((r) => setTimeout(() => r('still running'), 4000))])).toBe('stopped');
+    for (let i = 0; i < 5; i++) expect((await s.run('SELECT id FROM users', 5)).rows.length).toBeGreaterThan(1);
+  });
+
   it('refuses writes on prod', async () => {
     const p = await t.engine.openSession('prod');
     for (const sql of ['DELETE FROM users', "INSERT INTO users (name) VALUES ('tmp')", 'SELECT * INTO x FROM users']) await expect(p.run(sql, 5)).rejects.toThrow('read-only');
