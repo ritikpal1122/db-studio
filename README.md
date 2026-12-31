@@ -7,6 +7,8 @@ A fast Mac app for MySQL, Postgres and SQL Server that shows you what a change w
 ## What it does
 
 - **See rows at once.** Click a table and its rows appear. Linked IDs show the name behind them, and a click opens that row.
+- **Read a whole row.** A panel you can resize shows every field, lets you search them, and lays out JSON.
+- **Write SQL in a fresh tab.** Your recent and saved queries are right below the editor.
 - **Filter without SQL.** Pick a column, a condition and a value, or type something like `delivered with total over 400`.
 - **Check a change before it runs.** An `UPDATE` or `DELETE` first shows the rows it touches, with old and new values. Afterwards you can undo it.
 - **Follow an ID.** Paste an ID to see every table that uses it, then go on from there.

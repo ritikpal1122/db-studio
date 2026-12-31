@@ -3,7 +3,7 @@ import type { SchemaColumn } from '@db-studio/engine';
 import { Claude, describe as schemaText, errorWithoutValues } from '../src/main/claude.js';
 import { connectProblem, csv, json } from '../src/shared/text.js';
 import { arrange, busiest, findLinks, HIGH, nameOf } from '../src/renderer/map.js';
-import { groupTables, literal, opsFor, pillColumns, quote, ruleSql, search, simpleFilter } from '../src/renderer/lib.js';
+import { groupTables, literal, opsFor, pillColumns, prettyJson, quote, ruleSql, search, simpleFilter } from '../src/renderer/lib.js';
 
 const col = (name: string, type: string, table = 'projects'): SchemaColumn => ({ schema: 'shop', table, name, type, primaryKey: name === 'id', toSchema: null, toTable: null, toColumn: null });
 const columns = [col('id', 'bigint'), col('name', 'varchar(255)'), col('status', 'varchar(20)'), col('test_cases', 'int')];
@@ -108,4 +108,12 @@ it('arranges a big database without two boxes on top of each other', () => {
   const clash = spots.flatMap((a, i) => spots.slice(i + 1).filter((b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < HIGH));
   expect(clash).toEqual([]);
   expect(spots.every((s) => s.x >= 0 && s.y >= 0 && s.x <= width && s.y <= height)).toBe(true);
+});
+
+it('lays out JSON without changing a value', () => {
+  const show = (t: string) => prettyJson(t)?.map((p) => p.text).join('') ?? null;
+  expect(show('{"a":1,"b":[true,null],"c":{},"d":[]}')).toBe('{\n  "a": 1,\n  "b": [\n    true,\n    null\n  ],\n  "c": {},\n  "d": []\n}');
+  expect(show('{"id":12345678901234567890,"s":"a, \\"{b}\\": c"}')).toBe('{\n  "id": 12345678901234567890,\n  "s": "a, \\"{b}\\": c"\n}');
+  expect(prettyJson('{"a":"b"}')!.filter((p) => p.kind).map((p) => p.kind)).toEqual(['key', 'str']);
+  expect([show('12'), show('[draft] notes'), show('{"a":'), show('')]).toEqual([null, null, null, null]);
 });

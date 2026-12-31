@@ -18,6 +18,7 @@ async function shoot(theme) {
     const button = (name) => page.getByRole('button', { name, exact: true });
     const table = (name) => page.locator('nav').getByRole('button', { name, exact: true });
     const dialog = page.getByRole('dialog');
+    await button('Add a connection').waitFor(); // the app saves its own theme as it starts
     await page.evaluate((t) => localStorage.setItem('theme', JSON.stringify(t)), theme);
     await page.reload();
     await button('Add a connection').waitFor();
@@ -54,7 +55,7 @@ async function shoot(theme) {
     await page.getByRole('gridcell', { name: 'pending' }).first().waitFor();
     await page.getByRole('row').nth(4).click({ position: { x: 20, y: 10 } });
     await picture('row');
-    await button('Find this ID in every table').click();
+    await button('Find this ID').click();
     await dialog.getByText(/^Found in/).waitFor();
     await picture('find-id');
     await page.keyboard.press('Escape');

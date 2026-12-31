@@ -2,7 +2,7 @@ import { autocompletion, closeCompletion } from '@codemirror/autocomplete';
 import { MSSQL, MySQL, PostgreSQL, sql } from '@codemirror/lang-sql';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { Compartment, EditorState, Prec } from '@codemirror/state';
-import { EditorView, keymap } from '@codemirror/view';
+import { EditorView, keymap, placeholder } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { basicSetup } from 'codemirror';
 import { useEffect, useRef } from 'react';
@@ -19,6 +19,7 @@ const look = EditorView.theme({
   '&.cm-focused': { outline: 'none' },
   '.cm-scroller': { fontFamily: "'Geist Mono Variable', ui-monospace, monospace", lineHeight: '21px', minHeight: '104px' },
   '.cm-content': { caretColor: 'var(--ink)', padding: '10px 0' },
+  '.cm-placeholder': { color: 'var(--mut)' },
   '.cm-cursor': { borderLeftColor: 'var(--ink)' },
   '.cm-gutters': { backgroundColor: 'transparent', border: '0', color: 'var(--mut)', opacity: '.7', padding: '0 8px 0 6px' },
   '& .cm-gutter.cm-foldGutter': { display: 'none !important' },
@@ -35,9 +36,9 @@ const look = EditorView.theme({
 });
 
 export interface Pick { text: string; from: number; to: number; cursor: number }
-interface Props { value: string; type: DbType; columns: SchemaColumn[]; schema: string; onChange(v: string): void; onRun(p: Pick): void; pick: React.RefObject<(() => Pick) | null> }
+interface Props { focus: boolean; value: string; type: DbType; columns: SchemaColumn[]; schema: string; onChange(v: string): void; onRun(p: Pick): void; pick: React.RefObject<(() => Pick) | null> }
 
-export function Editor({ value, type, columns, schema, onChange, onRun, pick }: Props) {
+export function Editor({ focus, value, type, columns, schema, onChange, onRun, pick }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>(null);
   const language = useRef(new Compartment());
@@ -62,12 +63,13 @@ export function Editor({ value, type, columns, schema, onChange, onRun, pick }: 
         doc: value,
         extensions: [
           Prec.highest(keymap.of([{ key: 'Mod-Enter', run: (v) => { closeCompletion(v); latest.current.onRun(read()); return true; } }])),
-          basicSetup, autocompletion({ icons: false }), language.current.of(support()), syntaxHighlighting(colors), look, EditorView.lineWrapping,
+          basicSetup, autocompletion({ icons: false }), language.current.of(support()), syntaxHighlighting(colors), look, EditorView.lineWrapping, placeholder('Write SQL here. ⌘ Return runs the statement at the cursor.'),
           EditorView.contentAttributes.of({ 'aria-label': 'SQL query' }),
           EditorView.updateListener.of((u) => { if (u.docChanged && !u.transactions.some((t) => t.isUserEvent('app'))) latest.current.onChange(u.state.doc.toString()); }),
         ],
       }),
     });
+    if (focus) view.current.focus();
     return () => { view.current?.destroy(); view.current = null; pick.current = null; };
   }, []);
 
@@ -76,5 +78,5 @@ export function Editor({ value, type, columns, schema, onChange, onRun, pick }: 
     const v = view.current;
     if (v && v.state.doc.toString() !== value) v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: value }, userEvent: 'app' });
   }, [value]);
-  return <div ref={host} />;
+  return <div className="editor" ref={host} />;
 }

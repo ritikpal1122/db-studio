@@ -239,3 +239,23 @@ export function groupTables(tables: TableInfo[], pinned: string[], home: string)
     ...big.map(([name, items]) => ({ name, items })),
   ];
 }
+
+export interface Piece { text: string; kind: '' | 'key' | 'str' | 'lit' }
+/** JSON laid out over several lines, or null for anything else. Works on the text itself, so long numbers keep every digit. */
+export function prettyJson(t: string): Piece[] | null {
+  if (!/^\s*[[{]/.test(t) || t.length > 200_000) return null;
+  try { JSON.parse(t); } catch { return null; }
+  const tokens = t.match(/"(?:[^"\\]|\\.)*"|[[\]{},:]|[^\s[\]{},:"]+/g)!;
+  const out: Piece[] = [];
+  const put = (text: string, kind: Piece['kind'] = '') => { const last = out.at(-1); if (last && !kind && !last.kind) last.text += text; else out.push({ text, kind }); };
+  let depth = 0;
+  const line = () => put(`\n${'  '.repeat(depth)}`);
+  tokens.forEach((x, i) => {
+    if (x === '{' || x === '[') { put(x); depth++; if (!']}'.includes(tokens[i + 1]!)) line(); }
+    else if (x === '}' || x === ']') { depth--; if (!'[{'.includes(tokens[i - 1]!)) line(); put(x); }
+    else if (x === ',') { put(x); line(); }
+    else if (x === ':') put(': ');
+    else put(x, x[0] !== '"' ? 'lit' : tokens[i + 1] === ':' ? 'key' : 'str');
+  });
+  return out;
+}
